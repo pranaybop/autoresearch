@@ -111,6 +111,10 @@ def download_data(num_shards, download_workers=8):
 
     ok = sum(1 for r in results if r)
     print(f"Data: {ok}/{len(ids)} shards ready at {DATA_DIR}")
+    if ok != len(ids):
+        missing = [f"shard_{i:05d}.parquet" for i, success in zip(ids, results) if not success]
+        print(f"Data: failed to download {len(missing)} shard(s): {', '.join(missing)}")
+        sys.exit(1)
 
 # ---------------------------------------------------------------------------
 # Tokenizer training
@@ -258,8 +262,10 @@ def _document_batches(split, tokenizer_batch_size=128):
     val_path = os.path.join(DATA_DIR, VAL_FILENAME)
     if split == "train":
         parquet_paths = [p for p in parquet_paths if p != val_path]
+        assert len(parquet_paths) > 0, "No training shards found."
     else:
         parquet_paths = [val_path]
+        assert os.path.exists(val_path), f"Validation shard not found: {val_path}. Run prepare.py first."
     epoch = 1
     while True:
         for filepath in parquet_paths:
